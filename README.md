@@ -20,4 +20,4 @@ Files leave the runner and are sent to the Worker for validation. Do not use thi
 
 Batch validation and API keys: https://eurodoc-camt053-api.perysdev.workers.dev/sales. Stripe stays on TEST checkout.
 
-The Worker returns HTTP 403 for OFAC-blocked countries.
+OFAC-blocked jurisdictions receive HTTP 403. RapidAPI is excluded.
