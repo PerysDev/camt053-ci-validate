@@ -1,0 +1,58 @@
+name: camt053-ci-validate
+description: Validate CAMT.053, MT940, XRechnung, and ZUGFeRD files with the EuroDoc Worker. OFAC-blocked jurisdictions receive HTTP 403.
+branding:
+  icon: file-text
+  color: green
+inputs:
+  files:
+    description: Space-separated glob patterns of statements or invoices to validate.
+    required: true
+  format:
+    description: Optional format hint (camt053, mt940, xrechnung, zugferd). Empty means auto-detect.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Validate documents
+      shell: bash
+      env:
+        FILE_PATTERNS: ${{ inputs.files }}
+        FORMAT_HINT: ${{ inputs.format }}
+      run: |
+        set -euo pipefail
+        shopt -s globstar nullglob
+        endpoint='https://eurodoc-camt053-api.perysdev.workers.dev/v1/convert'
+        read -r -a patterns <<< "${FILE_PATTERNS}"
+        files=()
+        for pattern in "${patterns[@]}"; do
+          for path in ${pattern}; do
+            [ -f "${path}" ] && files+=("${path}")
+          done
+        done
+        if [ "${#files[@]}" -eq 0 ]; then
+          echo "No files matched: ${FILE_PATTERNS}"
+          exit 1
+        fi
+        failed=0
+        for path in "${files[@]}"; do
+          report="$(curl -sS -H "X-Document-Format: ${FORMAT_HINT}" \
+            --data-binary "@${path}" "${endpoint}")"
+          verdict="$(printf '%s' "${report}" | python3 -c 'import json,sys
+        data = json.load(sys.stdin)
+        errors = data.get("validation_errors") or data.get("errors") or data.get("message") or ""
+        if isinstance(errors, list):
+            errors = "; ".join(str(item) for item in errors)
+        print("{}|{}|{}".format(data.get("valid") is True, data.get("detected_format", "unknown"), str(errors).replace("|", "/")[:300]))')"
+          IFS='|' read -r ok detected errors <<< "${verdict}"
+          if [ "${ok}" = "True" ]; then
+            echo "PASS ${path} (${detected})"
+          else
+            echo "FAIL ${path} (${detected}) ${errors}"
+            failed=1
+          fi
+        done
+        if [ "${failed}" -ne 0 ]; then
+          echo "Batch validation and API keys: https://eurodoc-camt053-api.perysdev.workers.dev/sales"
+          exit 1
+        fi
