@@ -1,5 +1,5 @@
 name: camt053-ci-validate
-description: Validate CAMT.053, MT940, XRechnung, and ZUGFeRD files with the EuroDoc Worker. OFAC-blocked jurisdictions receive HTTP 403.
+description: Validate CAMT.053, MT940, XRechnung, and ZUGFeRD files with the PerysLabs Edge Worker (stateless, zero file retention). OFAC-blocked jurisdictions receive HTTP 403.
 branding:
   icon: file-text
   color: green
@@ -22,7 +22,7 @@ runs:
       run: |
         set -euo pipefail
         shopt -s globstar nullglob
-        endpoint='https://eurodoc-camt053-api.perysdev.workers.dev/v1/convert'
+        endpoint='https://tools.peryslabs.com/v1/convert'
         read -r -a patterns <<< "${FILE_PATTERNS}"
         files=()
         for pattern in "${patterns[@]}"; do
@@ -39,7 +39,11 @@ runs:
           report="$(curl -sS -H "X-Document-Format: ${FORMAT_HINT}" \
             --data-binary "@${path}" "${endpoint}")"
           verdict="$(printf '%s' "${report}" | python3 -c 'import json,sys
-        data = json.load(sys.stdin)
+        try:
+            data = json.load(sys.stdin)
+        except Exception as exc:
+            print(f"False|invalid_json|{exc}")
+            sys.exit(0)
         errors = data.get("validation_errors") or data.get("errors") or data.get("message") or ""
         if isinstance(errors, list):
             errors = "; ".join(str(item) for item in errors)
@@ -53,6 +57,6 @@ runs:
           fi
         done
         if [ "${failed}" -ne 0 ]; then
-          echo "Batch validation and API keys: https://eurodoc-camt053-api.perysdev.workers.dev/sales"
+          echo "Batch validation and API keys: https://tools.peryslabs.com/sales"
           exit 1
         fi
