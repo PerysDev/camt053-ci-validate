@@ -9,7 +9,7 @@ Free GitHub Action that validates bank statements and e-invoices in CI with the 
     files: "fixtures/**/*.xml invoices/*.pdf"
 ```
 
-Each file is posted to `https://eurodoc-camt053-api.perysdev.workers.dev/v1/convert`. The step prints `PASS` or `FAIL` per file, with the validation error (for example, a balance checksum mismatch), and fails the job when any file is invalid.
+Each file is posted to `https://tools.peryslabs.com/v1/convert`. The step prints `PASS` or `FAIL` per file, with the validation error (for example, a balance checksum mismatch), and fails the job when any file is invalid.
 
 Inputs:
 
@@ -18,6 +18,6 @@ Inputs:
 
 Files leave the runner and are sent to the Worker for validation. Do not use this Action on documents you may not share with a third-party service.
 
-Batch validation and API keys: https://eurodoc-camt053-api.perysdev.workers.dev/sales. Stripe stays on TEST checkout.
+Batch validation and API keys: https://tools.peryslabs.com/sales. Stripe stays on TEST checkout.
 
 OFAC-blocked jurisdictions receive HTTP 403. RapidAPI is excluded.
